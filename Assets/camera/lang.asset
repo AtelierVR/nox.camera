@@ -1,0 +1,407 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 776389e82c640c44086d3baf10dd1c7b, type: 3}
+  m_Name: lang
+  m_EditorClassIdentifier: Nox.CCK::Nox.CCK.Language.LanguagePack
+  languages:
+  - IETF: en-US
+    entries:
+    - key: camera.page.title
+      value: "Cameras"
+    - key: camera.title
+      value: "Camera"
+    - key: camera.name
+      value: "Camera {0}"
+    - key: camera.state.no-camera
+      value: "No camera"
+    - key: camera.action.spawn
+      value: "Spawn a world camera"
+    - key: camera.details.portable
+      value: "{0}x{1} · FOV {2}"
+    - key: camera.details.menu
+      value: "Menu view · {0}x{1}"
+    - key: camera.details.menu-profile
+      value: "Menu view · {0} · {1}x{2}"
+    - key: camera.action.gallery
+      value: "Gallery"
+    - key: camera.action.grid-on
+      value: "Grid on"
+    - key: camera.action.grid-off
+      value: "Grid off"
+    - key: camera.action.mask
+      value: "Mask"
+    - key: camera.action.post-fx
+      value: "Post FX"
+    - key: camera.action.cameras
+      value: "Cameras"
+    - key: camera.action.advanced
+      value: "Advanced"
+    - key: camera.action.screenshot
+      value: "Screenshot"
+    - key: camera.action.add-camera
+      value: "Add camera"
+    - key: camera.action.close-camera
+      value: "Close current"
+    - key: camera.action.profile
+      value: "View"
+    - key: camera.mode.photo
+      value: "Photo"
+    - key: camera.mode.record
+      value: "Record"
+    - key: camera.mode.stream
+      value: "Stream"
+    - key: camera.stream.missing
+      value: "This build cannot reach this destination"
+    - key: camera.stream.placeholder
+        value: "spout://0, syphon://0, pipewire://0, rtmp://host/app/key, srt://host:port, udp://host:port, file://path/to/file.mp4"
+    - key: camera.shape.flat
+      value: "Flat"
+    - key: camera.shape.panorama
+      value: "Panorama"
+    - key: camera.shape.cube
+      value: "Cube"
+    - key: camera.ratio.auto
+      value: "Auto"
+    - key: camera.ratio.16-9
+      value: "16:9"
+    - key: camera.ratio.21-9
+      value: "21:9"
+    - key: camera.ratio.9-16
+      value: "9:16"
+    - key: camera.ratio.9-21
+      value: "9:21"
+    - key: camera.ratio.4-3
+      value: "4:3"
+    - key: camera.ratio.1-1
+      value: "1:1"
+    - key: camera.action.fps
+      value: "Frame rate"
+    - key: camera.settings.fps
+      value: "Frame rate"
+    - key: camera.settings.fps.description
+      value: "Rate of the capture, the game one when auto"
+    - key: camera.fps.auto
+      value: "Auto"
+    - key: camera.timer.off
+      value: "No timer"
+    - key: camera.timer.on
+      value: "Timer {0}s"
+    - key: camera.mask.world
+      value: "World"
+    - key: camera.mask.ui
+      value: "UI"
+    - key: camera.mask.self
+      value: "Self"
+    - key: camera.mask.players
+      value: "Players"
+    - key: camera.settings.timer
+      value: "Timer"
+    - key: camera.settings.timer.description
+      value: "Delay before the shot"
+    - key: camera.settings.timer.off
+      value: "Off"
+    - key: camera.settings.physical
+      value: "Physical"
+    - key: camera.settings.physical.description
+      value: "Drives the lens from its ISO, aperture, shutter and focal length"
+    - key: camera.settings.reset
+      value: "Reset"
+    - key: camera.settings.fov
+      value: "Field of view"
+    - key: camera.settings.fov.description
+      value: "Vertical aperture of the lens, in degrees"
+    - key: camera.settings.iso
+      value: "ISO"
+    - key: camera.settings.iso.description
+      value: "Sensitivity of the sensor"
+    - key: camera.settings.aperture
+      value: "Aperture"
+    - key: camera.settings.aperture.description
+      value: "Opening of the lens, the lower the brighter"
+    - key: camera.settings.shutter
+      value: "Shutter"
+    - key: camera.settings.shutter.description
+      value: "Time the sensor stays exposed"
+    - key: camera.settings.focus
+      value: "Focus"
+    - key: camera.settings.focus.description
+      value: "Distance of the plane in focus"
+    - key: camera.settings.focal
+      value: "Focal"
+    - key: camera.settings.focal.description
+      value: "Focal length of the lens"
+    - key: camera.settings.near
+      value: "Near"
+    - key: camera.settings.near.description
+      value: "Closest distance the camera renders"
+    - key: camera.settings.far
+      value: "Far"
+    - key: camera.settings.far.description
+      value: "Furthest distance the camera renders"
+    - key: camera.settings.sensor-width
+      value: "Sensor W"
+    - key: camera.settings.sensor-width.description
+      value: "Width of the sensor, in millimetres"
+    - key: camera.settings.sensor-height
+      value: "Sensor H"
+    - key: camera.settings.sensor-height.description
+      value: "Height of the sensor, in millimetres"
+    - key: camera.filter.world
+      value: "Post processing"
+    - key: camera.filter.world.description
+      value: "Renders the post processing of the world"
+    - key: camera.filter.invert
+      value: "Invert"
+    - key: camera.filter.invert.amount
+      value: "Amount"
+    - key: camera.filter.flip-horizontal
+      value: "Flip H"
+    - key: camera.filter.flip-vertical
+      value: "Flip V"
+    - key: camera.filter.grayscale
+      value: "Grayscale"
+    - key: camera.filter.grayscale.amount
+      value: "Amount"
+    - key: camera.filter.sepia
+      value: "Sepia"
+    - key: camera.filter.sepia.amount
+      value: "Amount"
+    - key: camera.filter.contrast
+      value: "Contrast"
+    - key: camera.filter.contrast.amount
+      value: "Amount"
+    - key: camera.filter.saturation
+      value: "Saturation"
+    - key: camera.filter.saturation.amount
+      value: "Amount"
+    - key: camera.filter.vignette
+      value: "Vignette"
+    - key: camera.filter.vignette.amount
+      value: "Amount"
+    - key: camera.filter.vignette.shape
+      value: "Square"
+    - key: camera.filter.vignette.shape.description
+      value: "Shades a rectangle instead of a circle"
+    - key: camera.filter.pixelate
+      value: "Pixelate"
+    - key: camera.filter.pixelate.amount
+      value: "Blocks"
+    - key: camera.filter.pixelate.amount.description
+      value: "Number of blocks on the height"
+    - key: camera.filter.warm
+      value: "Temperature"
+    - key: camera.filter.warm.amount
+      value: "Amount"
+    - key: camera.filter.warm.tone
+      value: "Tone"
+    - key: camera.filter.warm.tone.warm
+      value: "Warm"
+    - key: camera.filter.warm.tone.cool
+      value: "Cool"
+    - key: camera.filter.reset
+      value: "Reset"
+  - IETF: fr-FR
+    entries:
+    - key: camera.page.title
+      value: "Appareils photo"
+    - key: camera.title
+      value: "Appareil photo"
+    - key: camera.name
+      value: "Appareil {0}"
+    - key: camera.state.no-camera
+      value: "Aucun appareil photo"
+    - key: camera.action.spawn
+      value: "Faire apparaître un appareil"
+    - key: camera.details.portable
+      value: "{0}x{1} · FOV {2}"
+    - key: camera.details.menu
+      value: "Vue du menu · {0}x{1}"
+    - key: camera.details.menu-profile
+      value: "Vue du menu · {0} · {1}x{2}"
+    - key: camera.action.gallery
+      value: "Galerie"
+    - key: camera.action.grid-on
+      value: "Grille activée"
+    - key: camera.action.grid-off
+      value: "Grille désactivée"
+    - key: camera.action.mask
+      value: "Masque"
+    - key: camera.action.post-fx
+      value: "Effets"
+    - key: camera.action.cameras
+      value: "Appareils"
+    - key: camera.action.advanced
+      value: "Avancé"
+    - key: camera.action.screenshot
+      value: "Capture"
+    - key: camera.action.add-camera
+      value: "Ajouter un appareil"
+    - key: camera.action.close-camera
+      value: "Fermer l'appareil"
+    - key: camera.action.profile
+      value: "Vue"
+    - key: camera.mode.photo
+      value: "Photo"
+    - key: camera.mode.record
+      value: "Enregistrer"
+    - key: camera.mode.stream
+      value: "Diffuser"
+    - key: camera.stream.missing
+      value: "Ce binaire ne peut pas joindre cette destination"
+    - key: camera.stream.placeholder
+        value: "spout://0, syphon://0, pipewire://0, rtmp://hote/app/cle, srt://hote:port, udp://hote:port, file://chemin/vers/fichier.mp4"
+    - key: camera.shape.flat
+      value: "Plat"
+    - key: camera.shape.panorama
+      value: "Panorama"
+    - key: camera.shape.cube
+      value: "Cube"
+    - key: camera.ratio.auto
+      value: "Auto"
+    - key: camera.ratio.16-9
+      value: "16:9"
+    - key: camera.ratio.21-9
+      value: "21:9"
+    - key: camera.ratio.9-16
+      value: "9:16"
+    - key: camera.ratio.9-21
+      value: "9:21"
+    - key: camera.ratio.4-3
+      value: "4:3"
+    - key: camera.ratio.1-1
+      value: "1:1"
+    - key: camera.action.fps
+      value: "Cadence"
+    - key: camera.settings.fps
+      value: "Cadence"
+    - key: camera.settings.fps.description
+      value: "Images par seconde, celle du jeu en auto"
+    - key: camera.fps.auto
+      value: "Auto"
+    - key: camera.timer.off
+      value: "Sans minuteur"
+    - key: camera.timer.on
+      value: "Minuteur {0}s"
+    - key: camera.mask.world
+      value: "Monde"
+    - key: camera.mask.ui
+      value: "Interface"
+    - key: camera.mask.self
+      value: "Soi"
+    - key: camera.mask.players
+      value: "Joueurs"
+    - key: camera.settings.timer
+      value: "Minuteur"
+    - key: camera.settings.timer.description
+      value: "Délai avant la prise"
+    - key: camera.settings.timer.off
+      value: "Aucun"
+    - key: camera.settings.physical
+      value: "Physique"
+    - key: camera.settings.physical.description
+      value: "Pilote l'objectif par son ISO, son ouverture, son obturateur et sa focale"
+    - key: camera.settings.reset
+      value: "Réinitialiser"
+    - key: camera.settings.fov
+      value: "Champ de vision"
+    - key: camera.settings.fov.description
+      value: "Ouverture verticale de l'objectif, en degrés"
+    - key: camera.settings.iso
+      value: "ISO"
+    - key: camera.settings.iso.description
+      value: "Sensibilité du capteur"
+    - key: camera.settings.aperture
+      value: "Ouverture"
+    - key: camera.settings.aperture.description
+      value: "Ouverture de l'objectif, plus bas est plus lumineux"
+    - key: camera.settings.shutter
+      value: "Obturateur"
+    - key: camera.settings.shutter.description
+      value: "Durée d'exposition du capteur"
+    - key: camera.settings.focus
+      value: "Mise au point"
+    - key: camera.settings.focus.description
+      value: "Distance du plan net"
+    - key: camera.settings.focal
+      value: "Focale"
+    - key: camera.settings.focal.description
+      value: "Longueur focale de l'objectif"
+    - key: camera.settings.near
+      value: "Proche"
+    - key: camera.settings.near.description
+      value: "Distance la plus proche rendue"
+    - key: camera.settings.far
+      value: "Loin"
+    - key: camera.settings.far.description
+      value: "Distance la plus lointaine rendue"
+    - key: camera.settings.sensor-width
+      value: "Capteur L"
+    - key: camera.settings.sensor-width.description
+      value: "Largeur du capteur, en millimètres"
+    - key: camera.settings.sensor-height
+      value: "Capteur H"
+    - key: camera.settings.sensor-height.description
+      value: "Hauteur du capteur, en millimètres"
+    - key: camera.filter.world
+      value: "Post-traitement"
+    - key: camera.filter.world.description
+      value: "Rend le post-traitement du monde"
+    - key: camera.filter.invert
+      value: "Inverser"
+    - key: camera.filter.invert.amount
+      value: "Quantité"
+    - key: camera.filter.flip-horizontal
+      value: "Miroir H"
+    - key: camera.filter.flip-vertical
+      value: "Miroir V"
+    - key: camera.filter.grayscale
+      value: "Niveaux de gris"
+    - key: camera.filter.grayscale.amount
+      value: "Quantité"
+    - key: camera.filter.sepia
+      value: "Sépia"
+    - key: camera.filter.sepia.amount
+      value: "Quantité"
+    - key: camera.filter.contrast
+      value: "Contraste"
+    - key: camera.filter.contrast.amount
+      value: "Quantité"
+    - key: camera.filter.saturation
+      value: "Saturation"
+    - key: camera.filter.saturation.amount
+      value: "Quantité"
+    - key: camera.filter.vignette
+      value: "Vignettage"
+    - key: camera.filter.vignette.amount
+      value: "Quantité"
+    - key: camera.filter.vignette.shape
+      value: "Carré"
+    - key: camera.filter.vignette.shape.description
+      value: "Assombrit un rectangle plutôt qu'un cercle"
+    - key: camera.filter.pixelate
+      value: "Pixeliser"
+    - key: camera.filter.pixelate.amount
+      value: "Blocs"
+    - key: camera.filter.pixelate.amount.description
+      value: "Nombre de blocs sur la hauteur"
+    - key: camera.filter.warm
+      value: "Température"
+    - key: camera.filter.warm.amount
+      value: "Quantité"
+    - key: camera.filter.warm.tone
+      value: "Teinte"
+    - key: camera.filter.warm.tone.warm
+      value: "Chaude"
+    - key: camera.filter.warm.tone.cool
+      value: "Froide"
+    - key: camera.filter.reset
+      value: "Réinitialiser"

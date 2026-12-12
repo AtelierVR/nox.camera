@@ -1,0 +1,16 @@
+{
+	"name": "Nox.CCK.Camera",
+	"rootNamespace": "Nox.CCK.Camera",
+	"references": [
+		"Nox.CCK"
+	],
+	"includePlatforms": [],
+	"excludePlatforms": [],
+	"allowUnsafeCode": false,
+	"overrideReferences": false,
+	"precompiledReferences": [],
+	"autoReferenced": true,
+	"defineConstraints": [],
+	"versionDefines": [],
+	"noEngineReferences": false
+}

@@ -1,0 +1,95 @@
+{
+  "type": "mod",
+  "id": "nox.camera",
+  "provides": [
+    "fr.hactazia.camera",
+    "camera"
+  ],
+  "name": "Portable Camera",
+  "version": "1.0.0",
+  "description": "Portable grabbable camera system with VRChat-like camera menu logic, screenshots, Spout output and nox.control operators.",
+  "license": "GPL-3.0",
+  "icon": null,
+  "contact": {
+    "email": "hactazia@gmail.com",
+    "source": "https://github.com/AtelierVR/nox.camera",
+    "website": "https://nox.hactazia.fr/",
+    "issues": "https://github.com/AtelierVR/nox.camera/issues"
+  },
+  "authors": [
+    {
+      "name": "Hactazia",
+      "email": "hactazia@gmail.com",
+      "website": "https://hactazia.fr/"
+    }
+  ],
+  "relations": [
+    {
+      "id": "control",
+      "type": "depends",
+      "version": ">=1.0.0",
+      "register": "git+https://github.com/AtelierVR/nox.control.git"
+    },
+    {
+      "id": "ui",
+      "type": "depends",
+      "version": ">=1.0.0",
+      "register": "git+https://github.com/AtelierVR/nox.ui.git"
+    },
+    {
+      "id": "interactions",
+      "type": "depends",
+      "register": "git+https://github.com/AtelierVR/nox.interactions.git"
+    },
+    {
+      "id": "controllers",
+      "type": "recommends",
+      "register": "git+https://github.com/AtelierVR/nox.controllers.git"
+    },
+    {
+      "id": "flux",
+      "type": "depends",
+      "register": "git+https://github.com/AtelierVR/nox.flux.git"
+    },
+    {
+      "id": "com.unity.modules.xr",
+      "type": "depends",
+      "register": "upm+com.unity.modules.xr"
+    },
+    {
+      "id": "com.unity.modules.vr",
+      "type": "depends",
+      "register": "upm+com.unity.modules.vr"
+    }
+  ],
+  "constraints": [
+    {
+      "type": "after",
+      "id": "control"
+    },
+    {
+      "type": "after",
+      "id": "ui"
+    },
+    {
+      "type": "after",
+      "id": "interactions"
+    },
+    {
+      "type": "after",
+      "id": "controllers"
+    },
+    {
+      "type": "after",
+      "id": "flux"
+    }
+  ],
+  "entrypoints": {
+    "main": [
+      "Nox.Camera.Runtime.Main"
+    ],
+    "client": [
+      "Nox.Camera.Runtime.Client"
+    ]
+  }
+}

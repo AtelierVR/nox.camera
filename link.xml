@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<linker>
+	<assembly fullname="Nox.Camera" preserve="all" />
+	<assembly fullname="Nox.Camera.Runtime" preserve="all" />
+	<assembly fullname="Nox.CCK.Camera" preserve="all" />
+</linker>

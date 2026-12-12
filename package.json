@@ -1,0 +1,6 @@
+{
+  "name": "nox.camera",
+  "displayName": "Nox - Portable Camera",
+  "version": "1.0.0",
+  "description": "Portable grabbable camera system with VRChat-like camera menu logic, screenshots, Spout output and nox.control operators."
+}
