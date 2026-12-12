@@ -213,6 +213,7 @@ namespace Nox.Camera.Runtime {
 			=> shape switch {
 				CameraPhotoShape.Panorama => "ui:icons/shape/panorama.png",
 				CameraPhotoShape.Cube => "ui:icons/shape/cube.png",
+				CameraPhotoShape.Parallax => "ui:icons/shape/parallax.png",
 				_ => "ui:icons/shape/flat.png"
 			};
 

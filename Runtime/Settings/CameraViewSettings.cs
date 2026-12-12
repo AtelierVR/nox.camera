@@ -13,7 +13,8 @@ namespace Nox.Camera.Runtime {
 	public enum CameraPhotoShape {
 		Flat,
 		Panorama,
-		Cube
+		Cube,
+		Parallax
 	}
 
 	public readonly struct CameraPhotoRatio {
@@ -28,6 +29,8 @@ namespace Nox.Camera.Runtime {
 
 	public static class CameraViewSettings {
 		public static readonly UnityEvent OnChanged = new();
+
+		public const float MAX_EYE_SEPARATION = 0.065f;
 
 		public static readonly Vector2Int[] Sizes = {
 			new(1280, 720),
@@ -54,6 +57,7 @@ namespace Nox.Camera.Runtime {
 		private static int _fps;
 		private static int _resolution = 3;
 		private static CameraPhotoShape _shape = CameraPhotoShape.Flat;
+		private static float _parallax = 1f;
 		private static int _ratio;
 		private static int _mask = ~0;
 		private static bool _maskSeeded;
@@ -121,6 +125,22 @@ namespace Nox.Camera.Runtime {
 			get => _shape;
 			set => Set(ref _shape, value);
 		}
+
+		/// <summary>
+		/// Eye separation of a parallax photo, as a fraction of <see cref="MAX_EYE_SEPARATION"/>: the menu animates
+		/// it to move the point of view of the picture.
+		/// </summary>
+		public static float Parallax {
+			get => _parallax;
+			set => Set(ref _parallax, Mathf.Clamp01(value));
+		}
+
+		/// <summary>Separation set by a slider: the page refreshes when the slider closes, never on every step.</summary>
+		public static void SetParallaxSilent(float value)
+			=> _parallax = Mathf.Clamp01(value);
+
+		public static float EyeSeparation
+			=> MAX_EYE_SEPARATION * _parallax;
 
 		public static int Ratio {
 			get => _ratio;

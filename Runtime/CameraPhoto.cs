@@ -14,8 +14,9 @@ namespace Nox.Camera.Runtime {
 		private const int DEPTH = 24;
 
 		/// <summary>
-		/// Size a frame of that height takes once the shape is applied: two heights wide for a panorama, and four
-		/// faces wide by three high for the cross of a cube. Any other shape keeps the size it is given.
+		/// Size a frame of that height takes once the shape is applied: two heights wide for a panorama, four
+		/// faces wide by three high for the cross of a cube, twice as wide for a parallax pair. Any other shape keeps
+		/// the size it is given.
 		/// </summary>
 		public static Vector2Int OutputSize(Vector2Int size) {
 			var height = Mathf.Max(1, size.y);
@@ -28,6 +29,9 @@ namespace Nox.Camera.Runtime {
 					var face = Face(height / 3);
 
 					return new Vector2Int(face * 4, face * 3);
+
+				case CameraPhotoShape.Parallax:
+					return new Vector2Int(Mathf.Max(1, size.x) * 2, height);
 
 				default:
 					return size;
@@ -52,9 +56,10 @@ namespace Nox.Camera.Runtime {
 		}
 
 		/// <summary>
-		/// Draws the shape of the camera into <paramref name="target"/>, a panorama with the effects applied and a
-		/// cube without them: the cross layout filters would see is not the image. Returns false when the shape is
-		/// flat or the panorama shader is missing, so the caller can fall back to a plain render.
+		/// Draws the shape of the camera into <paramref name="target"/>: a panorama and the two eyes of a parallax pair
+		/// with the effects applied, a cube without them, since the cross layout filters would see is not the image.
+		/// Returns false when the shape is flat or the panorama shader is missing, so the caller can fall back to a
+		/// plain render.
 		/// </summary>
 		public static bool Render(ICamera camera, RenderTexture target) {
 			var view  = camera?.Camera;
@@ -86,6 +91,11 @@ namespace Nox.Camera.Runtime {
 					}
 
 					CameraEffects.Apply(camera, target);
+				} else if (shape == CameraPhotoShape.Parallax) {
+					var eyeWidth = Mathf.Max(1, target.width / 2);
+
+					RenderEye(camera, target, eyeWidth, target.height, -0.5f, 0);
+					RenderEye(camera, target, eyeWidth, target.height, 0.5f, eyeWidth);
 				} else {
 					var face = Face(target.height / 3);
 					var cube = CreateCube(face);
@@ -108,6 +118,38 @@ namespace Nox.Camera.Runtime {
 			} finally {
 				view.targetTexture = previousTarget;
 				view.enabled       = previous;
+			}
+		}
+
+		/// <summary>
+		/// Draws one eye of a parallax photo: the view from <paramref name="side"/> of the interpupillary distance,
+		/// written into the <paramref name="x"/> half of the target with the effects of the camera applied.
+		/// </summary>
+		private static void RenderEye(ICamera camera, RenderTexture target, int width, int height, float side, int x) {
+			var view = camera?.Camera;
+
+			if (view == null || target == null || width <= 0 || height <= 0)
+				return;
+
+			var eye      = RenderTexture.GetTemporary(width, height, DEPTH, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB);
+			var origin   = view.transform;
+			var position = origin.position;
+
+			try {
+				eye.name = "NoxCameraEye";
+
+				origin.position = position + origin.right * (CameraViewSettings.EyeSeparation * side);
+
+				view.targetTexture = eye;
+				view.Render();
+
+				CameraEffects.Apply(camera, eye);
+
+				Graphics.CopyTexture(eye, 0, 0, 0, 0, width, height, target, 0, 0, x, 0);
+			} finally {
+				origin.position    = position;
+				view.targetTexture = null;
+				RenderTexture.ReleaseTemporary(eye);
 			}
 		}
 
