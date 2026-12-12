@@ -69,6 +69,8 @@ MonoBehaviour:
       value: "Panorama"
     - key: camera.shape.cube
       value: "Cube"
+    - key: camera.shape.parallax
+      value: "Parallax"
     - key: camera.ratio.auto
       value: "Auto"
     - key: camera.ratio.16-9
@@ -265,6 +267,8 @@ MonoBehaviour:
       value: "Panorama"
     - key: camera.shape.cube
       value: "Cube"
+    - key: camera.shape.parallax
+      value: "Parallaxe"
     - key: camera.ratio.auto
       value: "Auto"
     - key: camera.ratio.16-9
