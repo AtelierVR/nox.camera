@@ -2,7 +2,8 @@
 	"name": "Nox.CCK.Camera",
 	"rootNamespace": "Nox.CCK.Camera",
 	"references": [
-		"Nox.CCK"
+		"Nox.CCK",
+		"Nox.Camera"
 	],
 	"includePlatforms": [],
 	"excludePlatforms": [],

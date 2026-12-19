@@ -17,10 +17,16 @@
 		"Nox.CCK.Interactions",
 		"Nox.Control",
 		"Nox.CCK.Control",
+		"Nox.Audio",
 		"Nox.UI",
 		"Nox.CCK.UI",
 		"Nox.Controllers",
-		"Unity.RenderPipelines.Universal.Runtime"
+		"Unity.RenderPipelines.Universal.Runtime",
+		"Nox.Entities",
+		"Nox.CCK.Entities",
+		"Nox.Sessions",
+		"Nox.CCK.Sessions",
+		"Nox.Players"
 	],
 	"includePlatforms": [],
 	"excludePlatforms": [],

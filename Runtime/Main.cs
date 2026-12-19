@@ -28,6 +28,8 @@ namespace Nox.Camera.Runtime {
 			LanguageManager.AddPack(_lang);
 
 			RegisterFilters();
+			CameraManager.Listen();
+			CameraNetwork.Initialize();
 
 			CameraConfigStore.Load(CoreAPI?.ConfigAPI?.GetFolder());
 
@@ -58,6 +60,9 @@ namespace Nox.Camera.Runtime {
 
 			LanguageManager.RemovePack(_lang);
 			_lang = null;
+
+			CameraNetwork.Dispose();
+			CameraManager.UnListen();
 
 			CameraConfigStore.Release();
 
