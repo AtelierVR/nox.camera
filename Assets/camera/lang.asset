@@ -67,8 +67,6 @@ MonoBehaviour:
       value: "Flat"
     - key: camera.shape.panorama
       value: "Panorama"
-    - key: camera.shape.cube
-      value: "Cube"
     - key: camera.shape.parallax
       value: "Parallax"
     - key: camera.ratio.auto
@@ -211,6 +209,22 @@ MonoBehaviour:
       value: "Cool"
     - key: camera.filter.reset
       value: "Reset"
+    - key: camera.action.output
+      value: "Output"
+    - key: camera.output.png
+      value: "PNG"
+    - key: camera.output.jpg
+      value: "JPEG"
+    - key: camera.output.gif
+      value: "GIF"
+    - key: camera.output.apng
+      value: "APNG"
+    - key: camera.output.mp4
+      value: "MP4"
+    - key: camera.output.webm
+      value: "WebM"
+    - key: camera.output.mkv
+      value: "MKV"
   - IETF: fr-FR
     entries:
     - key: camera.page.title
@@ -265,8 +279,6 @@ MonoBehaviour:
       value: "Plat"
     - key: camera.shape.panorama
       value: "Panorama"
-    - key: camera.shape.cube
-      value: "Cube"
     - key: camera.shape.parallax
       value: "Parallaxe"
     - key: camera.ratio.auto
@@ -409,3 +421,19 @@ MonoBehaviour:
       value: "Froide"
     - key: camera.filter.reset
       value: "Réinitialiser"
+    - key: camera.action.output
+      value: "Sortie"
+    - key: camera.output.png
+      value: "PNG"
+    - key: camera.output.jpg
+      value: "JPEG"
+    - key: camera.output.gif
+      value: "GIF"
+    - key: camera.output.apng
+      value: "APNG"
+    - key: camera.output.mp4
+      value: "MP4"
+    - key: camera.output.webm
+      value: "WebM"
+    - key: camera.output.mkv
+      value: "MKV"

@@ -73,7 +73,7 @@ namespace Nox.Camera.Runtime {
 			);
 
 		private void OnPreviewResize(Vector2 size) {
-			if (_camera is not PortableCamera portable)
+			if (_camera is not ICameraPreview preview)
 				return;
 
 			if (size.x < 1f || size.y < 1f)
@@ -81,7 +81,7 @@ namespace Nox.Camera.Runtime {
 
 			var density = CameraStyles.Ppum;
 
-			portable.SetPreviewSize(
+			preview.SetPreviewSize(
 				Mathf.Clamp(Mathf.RoundToInt(size.x * density), PREVIEW_SIZE_MIN, PREVIEW_SIZE_MAX),
 				Mathf.Clamp(Mathf.RoundToInt(size.y * density), PREVIEW_SIZE_MIN, PREVIEW_SIZE_MAX)
 			);
@@ -171,13 +171,15 @@ namespace Nox.Camera.Runtime {
 		private string DetailsText() {
 			var size = Size;
 
-			if (_camera is PortableCamera portable)
-				return CameraText.Label(
-					"camera.details.portable",
-					portable.Settings.width,
-					portable.Settings.height,
-					Mathf.RoundToInt(portable.Settings.fieldOfView)
-				);
+			if (_camera != null && _camera.Id != MENU_CAMERA_KEY)
+				return _camera is ICameraLens lens
+					? CameraText.Label(
+						"camera.details.portable",
+						size.x,
+						size.y,
+						Mathf.RoundToInt(lens.FieldOfView)
+					)
+					: string.Empty;
 
 			var profile = (_camera as ICameraProfile)?.CurrentProfile;
 
@@ -413,8 +415,8 @@ namespace Nox.Camera.Runtime {
 			var children = new List<UiNode>(3);
 			var actions  = Actions(_submenu);
 
-			if (_camera is PortableCamera portable)
-				children.Add(Keyed(Gutters(Zoom(portable)), "zoom"));
+			if (_camera is ICameraLens lens)
+				children.Add(Keyed(Gutters(Zoom(lens)), "zoom"));
 
 			children.Add(Keyed(Measured(actions), "actions"));
 
@@ -632,14 +634,27 @@ namespace Nox.Camera.Runtime {
 					UiLayout.ActionTile(
 						"ui:icons/mode/stream.png",
 						StreamText(),
-						() => Open(STREAM_SUBMENU),
+						() => Open(OUTPUT_SUBMENU),
 						false,
 						null,
 						null,
 						null,
-						_submenu == STREAM_SUBMENU
+						_submenu == OUTPUT_SUBMENU
 					)
 				);
+			else
+				tiles.Add(UiLayout.ActionTile(
+					Mode == CameraCaptureMode.Photo
+						? "ui:icons/action/photo_camera.png"
+						: "ui:icons/mode/record.png",
+					CameraText.Label("camera.action.output"),
+					() => Open(OUTPUT_SUBMENU),
+					false,
+					null,
+					null,
+					null,
+					_submenu == OUTPUT_SUBMENU
+				));
 
 			return TileArea(tiles);
 		}
@@ -647,7 +662,7 @@ namespace Nox.Camera.Runtime {
 		private string StreamText()
 			=> StreamDestination(_camera);
 
-		private static UiNode Zoom(PortableCamera camera)
+		private static UiNode Zoom(ICameraLens camera)
 			=> Ui.Element(
 				"slider",
 				Ui.Props(
@@ -661,8 +676,8 @@ namespace Nox.Camera.Runtime {
 					("fill", "@color/accent"),
 					("min", 15f),
 					("max", 120f),
-					("value", new Func<float>(() => camera.Settings.fieldOfView)),
-					("onChanged", new Action<float>(camera.SetFieldOfView))
+					("value", new Func<float>(() => camera.FieldOfView)),
+					("onChanged", new Action<float>(value => camera.FieldOfView = value))
 				)
 			);
 

@@ -1,7 +1,6 @@
 using System.Collections.Generic;
 using Nox.CCK.Mods.Assets;
 using Nox.CCK.Utils;
-using Nox.Interactions;
 using UnityEngine;
 using UnityEngine.Events;
 
@@ -146,7 +145,7 @@ namespace Nox.Camera.Runtime {
 				return null;
 
 			var instance = prefab.Instantiate();
-			instance.name = $"[PortableCameraRemote_{id}]";
+			instance.name = $"[{nameof(PortableCamera)}] {id}";
 			instance.transform.SetPositionAndRotation(position, rotation);
 
 			return instance;
@@ -155,48 +154,21 @@ namespace Nox.Camera.Runtime {
 		private static PortableCamera Create(string id) {
 			var prefab = AssetAPI?.GetAsset<GameObject>(LocalPrefab);
 
-			if (prefab) {
-				var instance = prefab.Instantiate();
-				var camera   = instance.GetComponent<PortableCamera>();
+			if (!prefab)
+				return null;
 
-				if (camera != null) {
-					instance.name = $"[PortableCamera_{id}]";
-					instance.DontDestroyOnLoad();
-					return camera;
-				}
+			var instance = prefab.Instantiate();
+			var camera   = instance.GetComponent<PortableCamera>();
 
+			if (camera == null) {
 				instance.Destroy();
+				return null;
 			}
 
-			return CreateProcedural(id);
-		}
-
-		private static PortableCamera CreateProcedural(string id) {
-			var root = new GameObject($"[PortableCamera_{id}]");
-
-			var layer = InteractionConstants.GrabbableLayer;
-			if (layer >= 0)
-				root.layer = layer;
-
-			var body = root.AddComponent<Rigidbody>();
-			body.useGravity = false;
-			body.mass       = 1f;
-
-			var collider = root.AddComponent<BoxCollider>();
-			collider.size = new Vector3(1f, 0.6f, 0.05f);
-
-			var viewObject = new GameObject("View");
-			viewObject.transform.SetParent(root.transform, false);
-
-			var view = viewObject.AddComponent<UnityEngine.Camera>();
-			view.fieldOfView   = 60f;
-			view.nearClipPlane = 0.05f;
-			view.farClipPlane  = 1000f;
-
-			var camera = root.AddComponent<PortableCamera>();
-
-			root.DontDestroyOnLoad();
-
+			instance.name = $"[{nameof(PortableCamera)}] {id}";
+			instance.DontDestroyOnLoad();
+			if (instance.TryGetComponent<CameraEntity>(out var entity))
+				entity.MarkSpawned(camera);
 			return camera;
 		}
 

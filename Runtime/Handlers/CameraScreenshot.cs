@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
+using Newtonsoft.Json.Linq;
 using Nox.CCK.Control;
 using Nox.CCK.Utils;
 using Nox.Control;
@@ -22,7 +24,7 @@ namespace Nox.Camera.Runtime.Handlers {
 				.Property<int>("width", "Output width in pixels. Defaults to the camera width.")
 				.Property<int>("height", "Output height in pixels. Defaults to the camera height.")
 				.Property<string>("format", "Image format: 'png' (default) or 'jpg'/'jpeg'.")
-				.Property<int>("quality", "JPEG quality (1-100). Defaults to 75. Ignored for PNG.");
+				.Property<int>("quality", "JPEG quality (1-100). Defaults to 75. Ignored for the other formats.");
 
 		public async UniTask<IOutput> Execute(IInput args) {
 			await UniTask.SwitchToMainThread();
@@ -30,7 +32,7 @@ namespace Nox.Camera.Runtime.Handlers {
 			if (!CameraResolver.TryResolve(args.Get<string>("id"), out var camera, out var error))
 				return OperatorOutput.Error(error);
 
-			var format = NormalizeFormat(args.Get<string>("format"), out var formatError);
+			var format = CameraOutputFormats.NormalizePhoto(args.Get<string>("format"), out var formatError);
 			if (formatError != null)
 				return OperatorOutput.Error(formatError);
 
@@ -39,48 +41,34 @@ namespace Nox.Camera.Runtime.Handlers {
 			var height  = args.Get<int?>("height");
 
 			byte[] data;
+			JObject metadata;
 			try {
 				var texture = camera.Capture(width, height);
 				if (texture == null)
 					return OperatorOutput.Error($"The camera '{camera.Id}' has no view to capture.");
 
-				data = format == "jpg"
-					? texture.EncodeToJPG(quality)
-					: texture.EncodeToPNG();
+				metadata = CameraCaptureMetadata.Build(
+					camera,
+					texture,
+					format,
+					"screenshot",
+					new Dictionary<string, object> {
+						["requested_width"]  = width,
+						["requested_height"] = height,
+						["quality"]          = format == "jpg" ? quality : null,
+						["operator"]         = Name
+					}
+				);
+				data = CameraOutputFormats.Encode(texture, format, quality, metadata);
 
 				texture.Destroy();
 			} catch (Exception ex) {
 				return OperatorOutput.Error($"Failed to render camera '{camera.Id}': {ex.Message}");
 			}
 
-			var mimeType = format == "jpg" ? "image/jpeg" : "image/png";
-
-			var metadata = new {
-				id     = camera.Id,
-				name   = camera.name,
-				width  = width ?? camera.Settings.width,
-				height = height ?? camera.Settings.height,
-				format,
-				bytes  = data.Length
-			};
+			var mimeType = CameraOutputFormats.MimeOf(format);
 
 			return OperatorOutput.Image(data, mimeType, metadata);
-		}
-
-		private static string NormalizeFormat(string format, out string error) {
-			error = null;
-
-			var wanted = string.IsNullOrWhiteSpace(format) ? "png" : format.Trim().ToLowerInvariant();
-			switch (wanted) {
-				case "png":
-					return "png";
-				case "jpg":
-				case "jpeg":
-					return "jpg";
-				default:
-					error = $"Unsupported format '{format}'. Use 'png' or 'jpg'.";
-					return null;
-			}
 		}
 	}
 }

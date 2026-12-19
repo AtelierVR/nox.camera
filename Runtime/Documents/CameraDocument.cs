@@ -56,8 +56,6 @@ namespace Nox.Camera.Runtime {
 			=> CameraText.Label("camera.page.title");
 
 		public override UiNode Render(IContext context) {
-			UsePicked();
-
 			CameraSounds.Preload();
 			Subscribe();
 			ApplyArguments(context);
@@ -123,10 +121,10 @@ namespace Nox.Camera.Runtime {
 			if (camera is ICameraDetails details)
 				details.OnDetailsChanged.AddListener(OnDetailsChanged);
 
-			if (camera is PortableCamera portable)
-				portable.AcquirePreview();
-			else
-				camera.TextureRendered.AddListener(OnCameraRendered);
+			if (camera is ICameraPreview preview)
+				preview.AcquirePreview();
+
+			camera.TextureRendered.AddListener(OnCameraRendered);
 
 			if (camera.Camera != null) {
 				CameraViewSettings.SeedMask(camera.Camera.cullingMask);
@@ -143,10 +141,10 @@ namespace Nox.Camera.Runtime {
 			if (_bound is ICameraDetails details)
 				details.OnDetailsChanged.RemoveListener(OnDetailsChanged);
 
-			if (_bound is PortableCamera portable)
-				portable.ReleasePreview();
-			else
-				_bound.TextureRendered.RemoveListener(OnCameraRendered);
+			if (_bound is ICameraPreview preview)
+				preview.ReleasePreview();
+
+			_bound.TextureRendered.RemoveListener(OnCameraRendered);
 
 			_bound = null;
 		}
@@ -195,11 +193,11 @@ namespace Nox.Camera.Runtime {
 			var current = PortableCameraSpawner.CurrentId;
 
 			foreach (var camera in cameras)
-				if (camera is PortableCamera && camera.Id == current)
+				if (camera.Id == current)
 					return camera;
 
 			foreach (var camera in cameras)
-				if (camera is PortableCamera)
+				if (camera.Id != MENU_CAMERA_KEY)
 					return camera;
 
 			return cameras.Length > 0 ? cameras[0] : null;
@@ -208,8 +206,10 @@ namespace Nox.Camera.Runtime {
 		private void OnChanged(bool _)
 			=> Invalidate();
 
-		private void OnCurrentChanged(string _)
-			=> Invalidate();
+		private void OnCurrentChanged(string _) {
+			_picked = null;
+			Invalidate();
+		}
 
 		private void OnDetailsChanged(ICameraDetails _)
 			=> RefreshOverlay();

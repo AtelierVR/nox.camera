@@ -33,7 +33,7 @@ namespace Nox.Camera.Runtime {
 
 		public const string FPS_SUBMENU = "fps";
 
-		public const string STREAM_SUBMENU = "stream";
+		public const string OUTPUT_SUBMENU = "output";
 
 		public const string MENU_CAMERA_KEY = CameraIds.Menu;
 
@@ -43,12 +43,7 @@ namespace Nox.Camera.Runtime {
 
 		private string _picked;
 
-		private Action<string> _setPicked;
-
 		private UiNode _overlay;
-
-		private void UsePicked()
-			=> (_picked, _setPicked) = this.UseState<string>(null);
 
 		internal UiNode Overlay()
 			=> _overlay = Ui.Func(RenderOverlay);
@@ -93,19 +88,20 @@ namespace Nox.Camera.Runtime {
 		}
 
 		private void Pick(string id) {
-			PickCamera(null);
-			PortableCameraSpawner.SetCurrent(id);
-			Open(GENERAL_SUBMENU);
+			_picked = null;
+
+			if (PortableCameraSpawner.CurrentId == id)
+				Invalidate();
+			else
+				PortableCameraSpawner.SetCurrent(id);
 		}
 
-		private void PickMenu() {
-			PickCamera(MENU_CAMERA_KEY);
-			Open(GENERAL_SUBMENU);
-		}
+		private void PickMenu()
+			=> PickCamera(MENU_CAMERA_KEY);
 
 		private void PickCamera(string id) {
-			_setPicked(id);
 			_picked = id;
+			Invalidate();
 		}
 
 		private UiNode Back()
@@ -128,7 +124,7 @@ namespace Nox.Camera.Runtime {
 				SHAPE_SUBMENU => ShapeList(),
 				RATIO_SUBMENU => RatioList(),
 				FPS_SUBMENU => FpsList(),
-				STREAM_SUBMENU => StreamList(),
+				OUTPUT_SUBMENU => OutputList(),
 				_ => Tiles()
 			};
 		}
@@ -429,6 +425,7 @@ namespace Nox.Camera.Runtime {
 
 		private static void SetFps(float fps)
 			=> CameraViewSettings.SetFpsSilent(Mathf.RoundToInt(fps));
+
 		private UiNode ResetFpsTile()
 			=> UiLayout.ActionTile(
 				"ui:icons/action/refresh.png",
@@ -438,6 +435,45 @@ namespace Nox.Camera.Runtime {
 					RefreshOverlay();
 				}
 			);
+
+		private UiNode OutputList() {
+			if (Mode == CameraCaptureMode.Stream)
+				return StreamList();
+
+			var formats = Mode == CameraCaptureMode.Photo
+				? CameraOutputFormats.PhotoIds
+				: CameraOutputFormats.VideoIds;
+			var current = Mode == CameraCaptureMode.Photo
+				? CameraOutputSettings.Photo
+				: CameraOutputSettings.Video;
+			var tiles = new List<UiNode>(formats.Length);
+
+			foreach (var format in formats) {
+				var value = format;
+
+				tiles.Add(UiLayout.ActionTile(
+					CameraOutputFormats.IconOf(value),
+					CameraText.Label($"camera.output.{value}"),
+					() => PickOutput(value),
+					false,
+					null,
+					null,
+					null,
+					value == current
+				));
+			}
+
+			return TileArea(tiles);
+		}
+
+		private void PickOutput(string format) {
+			if (Mode == CameraCaptureMode.Photo)
+				CameraOutputSettings.SetPhoto(format);
+			else
+				CameraOutputSettings.SetVideo(format);
+
+			Open(OUTPUT_SUBMENU);
+		}
 
 		/// <summary>
 		/// Destination of a stream: the URL the native backend opens (a server the encoder writes to, or the shared
@@ -984,7 +1020,8 @@ namespace Nox.Camera.Runtime {
 					null,
 					null,
 					null,
-					_camera is not PortableCamera
+					_camera != null
+						&& _camera.Id == MENU_CAMERA_KEY
 				));
 
 			foreach (var camera in PortableCameraSpawner.All)
@@ -997,7 +1034,8 @@ namespace Nox.Camera.Runtime {
 						null,
 						null,
 						null,
-						camera.Id == PortableCameraSpawner.CurrentId
+						_camera != null
+							&& camera.Id == _camera.Id
 					));
 
 			chips.Add(UiLayout.ActionTile(
@@ -1006,7 +1044,7 @@ namespace Nox.Camera.Runtime {
 				Spawn
 			));
 
-			if (_camera is PortableCamera)
+			if (_camera != null && _camera.Id != MENU_CAMERA_KEY)
 				chips.Add(Spacer());
 
 			if (_camera is ICameraProfile profile && profile.Profiles is { Length: > 1 })
@@ -1016,7 +1054,7 @@ namespace Nox.Camera.Runtime {
 					() => CycleProfile(profile)
 				));
 
-			if (_camera is PortableCamera)
+			if (_camera != null && _camera.Id != MENU_CAMERA_KEY)
 				chips.Add(UiLayout.ActionTile(
 					"ui:icons/nav/close.png",
 					CameraText.Label("camera.action.close-camera"),

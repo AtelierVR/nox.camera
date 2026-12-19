@@ -76,13 +76,18 @@ namespace Nox.Camera.Runtime {
 		/// record leaves it empty, so the recorder names a file in the screenshots folder).
 		/// </summary>
 		private void ToggleCapture(ICamera camera, string target) {
-			if (CameraRecord.Toggle(camera, target))
-				return;
+			var recording = CameraRecord.IsRecording(camera.Id);
 
-			Logger.LogWarning(
-				$"Camera '{camera.Id}': the capture '{(string.IsNullOrEmpty(target) ? "record" : target)}' could not start.",
-				tag: nameof(CameraDocument)
-			);
+			if (!CameraRecord.Toggle(camera, target)) {
+				Logger.LogWarning(
+					$"Camera '{camera.Id}': the capture '{(string.IsNullOrEmpty(target) ? "record" : target)}' could not start.",
+					tag: nameof(CameraDocument)
+				);
+				return;
+			}
+
+			if (Context?.Tab?.Menu is IAudioMenu audio)
+				audio.Play(recording ? MenuSound.RecordingStop : MenuSound.RecordingStart);
 		}
 
 		private void SetStreamTarget(string target) {
@@ -100,12 +105,10 @@ namespace Nox.Camera.Runtime {
 
 			if (previous != resolution)
 				ApplySize();
-
-			Open(GENERAL_SUBMENU);
 		}
 
 		private void ApplySize() {
-			if (_camera is not PortableCamera camera)
+			if (_camera is not ICameraResolution camera)
 				return;
 
 			var size = Size;
@@ -212,7 +215,6 @@ namespace Nox.Camera.Runtime {
 		private static string ShapeIcon(CameraPhotoShape shape)
 			=> shape switch {
 				CameraPhotoShape.Panorama => "ui:icons/shape/panorama.png",
-				CameraPhotoShape.Cube => "ui:icons/shape/cube.png",
 				CameraPhotoShape.Parallax => "ui:icons/shape/parallax.png",
 				_ => "ui:icons/shape/flat.png"
 			};
@@ -247,13 +249,10 @@ namespace Nox.Camera.Runtime {
 		private void PickShape(CameraPhotoShape shape) {
 			Shape = shape;
 			ApplySize();
-			Open(GENERAL_SUBMENU);
 		}
 
-		private void PickRatio(int ratio) {
-			Ratio = ratio;
-			Open(GENERAL_SUBMENU);
-		}
+		private void PickRatio(int ratio)
+			=> Ratio = ratio;
 
 		private static string TimerIcon(float delay)
 			=> delay <= 0f
@@ -470,12 +469,13 @@ namespace Nox.Camera.Runtime {
 				return;
 
 			try {
-				var folder = ScreenshotFolder;
-
-				Directory.CreateDirectory(folder);
 				File.WriteAllBytes(
-					System.IO.Path.Combine(folder, $"camera_{camera.Id}_{DateTime.Now:yyyyMMdd_HHmmss}.png"),
-					texture.EncodeToPNG()
+					CameraOutputSettings.PhotoPath(camera.Id),
+					CameraOutputSettings.Encode(
+						texture,
+						CameraOutputSettings.Photo,
+						CameraCaptureMetadata.Build(camera, texture, CameraOutputSettings.Photo, "photo")
+					)
 				);
 			} finally {
 				texture.Destroy();
@@ -484,16 +484,14 @@ namespace Nox.Camera.Runtime {
 			Play(CameraSounds.Shutter);
 
 			StartFlash();
+			CameraNetwork.EmitShot(camera);
 		}
 
 		private static Texture2D Capture(ICamera camera) {
 			var size = PhotoSize;
 
-			if (Shape != CameraPhotoShape.Flat)
-				return CameraPhoto.Capture(camera, size);
-
-			return camera is PortableCamera portable
-				? portable.Capture(size.x, size.y)
+			return Shape != CameraPhotoShape.Flat
+				? CameraPhoto.Capture(camera, size)
 				: CaptureView(camera, size);
 		}
 
@@ -513,8 +511,9 @@ namespace Nox.Camera.Runtime {
 
 			var width = Mathf.Max(1, size.x);
 			var height = Mathf.Max(1, size.y);
-			var previousActive = RenderTexture.active;
-			var previousTarget = view.targetTexture;
+			var previousActive  = RenderTexture.active;
+			var previousTarget  = view.targetTexture;
+			var previousEnabled = view.enabled;
 			var target = RenderTexture.GetTemporary(
 				width,
 				height,
@@ -524,6 +523,7 @@ namespace Nox.Camera.Runtime {
 			);
 
 			try {
+				view.enabled       = true;
 				view.targetTexture = target;
 				view.Render();
 
@@ -537,7 +537,8 @@ namespace Nox.Camera.Runtime {
 
 				return texture;
 			} finally {
-				view.targetTexture = previousTarget;
+				view.targetTexture   = previousTarget;
+				view.enabled         = previousEnabled;
 				RenderTexture.active = previousActive;
 				RenderTexture.ReleaseTemporary(target);
 			}

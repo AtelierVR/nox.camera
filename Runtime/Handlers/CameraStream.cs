@@ -17,7 +17,7 @@ namespace Nox.Camera.Runtime.Handlers {
 			=> new InputSchema()
 				.Property<string>("id", "Identifier of the camera. Defaults to '0'.")
 				.Property<bool>("enabled", "Whether the stream must be enabled.", required: true)
-				.Property<string>("url", "Destination of the stream: 'spout://0' (Windows), 'syphon://0' (macOS), 'pipewire://0' (Linux), 'rtmp://host/app/key', 'srt://host:port'. Defaults to the camera id.")
+				.Property<string>("url", "Destination of the stream: 'spout://0' (Windows), 'syphon://0' (macOS), 'pipewire://0' (Linux), 'udp://host:port', 'rtmp://host/app/key', 'srt://host:port'. Defaults to the camera id.")
 				.Property<int>("width", "Capture width in pixels. Defaults to the current camera width.")
 				.Property<int>("height", "Capture height in pixels. Defaults to the current camera height.");
 

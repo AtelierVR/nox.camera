@@ -1,6 +1,8 @@
+using Nox.CCK.Camera;
 using Nox.CCK.Interactions;
 using Nox.CCK.Language;
 using Nox.CCK.Sources;
+using Nox.CCK.Utils;
 using UnityEngine;
 using UnityEngine.Events;
 using Logger = Nox.CCK.Utils.Logger;
@@ -9,7 +11,7 @@ namespace Nox.Camera.Runtime {
 	[AddComponentMenu("Nox/Camera/Portable Camera")]
 	[DisallowMultipleComponent]
 	[RequireComponent(typeof(Rigidbody))]
-	public class PortableCamera : GrabbableBase, ICameraDetails, ICameraLens {
+	public class PortableCamera : GrabbableBase, ICameraDetails, ICameraLens, ICameraPreview, ICameraResolution {
 		[SerializeField] private string cameraId = PortableCameraSpawner.DefaultId;
 
 		[SerializeField] private UnityEngine.Camera view;
@@ -22,9 +24,7 @@ namespace Nox.Camera.Runtime {
 
 		private CameraSettings _settings = new();
 
-		private Material _previewMaterial;
-
-		private MeshRenderer _previewRenderer;
+		private Material _screenMaterial;
 
 		private int _previews;
 
@@ -134,17 +134,30 @@ namespace Nox.Camera.Runtime {
 			if (view == null)
 				view = GetComponentInChildren<UnityEngine.Camera>(true);
 
+			if (view != null)
+				view.enabled = false;
+
+			CameraGuard.Protect(view);
+
 			OnReleasedEvent.AddListener(OnReleased);
 			OnGrabbedEvent.AddListener(OnGrabbed);
 
-			EnsurePreview();
-
+			BindScreen();
 			FreezeBody();
 		}
 
+		private void Start()
+			=> CameraRegister.Register(this);
+
 		private void OnDestroy() {
+			CameraRegister.UnRegister(this);
 			OnReleasedEvent.RemoveListener(OnReleased);
 			OnGrabbedEvent.RemoveListener(OnGrabbed);
+
+			CameraGuard.Unprotect(view);
+
+			if (_screenMaterial != null)
+				_screenMaterial.Destroy();
 
 			_source.Release();
 
@@ -182,7 +195,6 @@ namespace Nox.Camera.Runtime {
 
 			view.nearClipPlane = _settings.nearClipPlane;
 			view.farClipPlane  = _settings.farClipPlane;
-			view.enabled       = _settings.rendererEnabled;
 
 			if (_settings.streamEnabled && !CameraRecord.IsRecording(cameraId))
 				Publish();
@@ -250,9 +262,6 @@ namespace Nox.Camera.Runtime {
 				return;
 
 			_settings.rendererEnabled = enabled;
-
-			if (view != null)
-				view.enabled = enabled;
 
 			_enabledChanged.Invoke(enabled);
 		}
@@ -374,20 +383,16 @@ namespace Nox.Camera.Runtime {
 			);
 		}
 
-		private Vector2Int SourceSize {
-			get {
-				var size = _settings.streamEnabled
-					? new Vector2Int(_settings.width, _settings.height)
-					: _previewSize ?? new Vector2Int(_settings.width, _settings.height);
+		private Vector2Int SourceSize
+			=> _settings.streamEnabled
+				? new Vector2Int(_settings.width, _settings.height)
+				: _previewSize ?? new Vector2Int(_settings.width, _settings.height);
 
-				return CameraViewSettings.Mode == CameraCaptureMode.Photo
-					? size
-					: CameraPhoto.OutputSize(size);
-			}
+		protected override void LateUpdate() {
+			base.LateUpdate();
+
+			RenderFrame();
 		}
-
-		private void LateUpdate()
-			=> RenderFrame();
 
 		private void RenderFrame() {
 			if (view == null)
@@ -416,41 +421,20 @@ namespace Nox.Camera.Runtime {
 			_source.Ensure(size.x, size.y);
 			_source.Render(this);
 
-			if (_previewMaterial != null && _settings.rendererEnabled)
-				_previewMaterial.mainTexture = _source.Texture;
+			if (_screenMaterial != null)
+				_screenMaterial.mainTexture = _source.Texture;
 		}
 
-		private void EnsurePreview() {
-			if (_previewRenderer != null)
+		private void BindScreen() {
+			var screen = transform.Find("Screen");
+
+			if (screen == null)
 				return;
 
-			var existing = transform.Find("Preview");
-			var quad = existing != null
-				? existing.gameObject
-				: GameObject.CreatePrimitive(PrimitiveType.Quad);
+			var renderer = screen.GetComponent<MeshRenderer>();
 
-			if (existing == null) {
-				quad.name  = "Preview";
-				quad.layer = gameObject.layer;
-				quad.transform.SetParent(transform, false);
-				quad.transform.localPosition = new Vector3(0f, 0f, -0.026f);
-				quad.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-				quad.transform.localScale    = new Vector3(1f, 0.6f, 1f);
-			}
-
-			if (quad.GetComponent<Collider>() == null)
-				quad.AddComponent<BoxCollider>();
-
-			_previewRenderer = quad.GetComponent<MeshRenderer>();
-
-			var shader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Texture");
-			if (shader != null) {
-				_previewMaterial = new Material(shader) { name = $"NoxPreview_{cameraId}" };
-				_previewRenderer.material = _previewMaterial;
-			}
-
-			var button = quad.GetComponent<CameraPreviewButton>() ?? quad.AddComponent<CameraPreviewButton>();
-			button.Camera = this;
+			if (renderer != null)
+				_screenMaterial = renderer.material;
 		}
 
 		private void OnGrabbed(GrabbableBase camera, GrabberBase grabber)
