@@ -1,0 +1,605 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visionneuse skybox et images</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;color:#e8eaf0;font:14px system-ui,sans-serif}
+  canvas{display:block;touch-action:none;cursor:grab}
+  canvas:active{cursor:grabbing}
+  #panel{position:fixed;top:12px;left:12px;width:250px;max-height:calc(100% - 24px);overflow:auto;box-sizing:border-box;padding:14px;background:#171a22e6;border:1px solid #343a4a;border-radius:8px}
+  label{display:grid;grid-template-columns:52px 1fr 38px;gap:8px;align-items:center;margin-top:8px}
+  input[type=range]{width:100%;min-width:0;accent-color:#7de8f0}
+  output{text-align:right;font-variant-numeric:tabular-nums}
+  select,button,input[type=file]{font:inherit;width:100%;margin-top:8px}
+  .check{display:block}
+  h3{margin:14px 0 0;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#7de8f0}
+  #drop{position:fixed;inset:16px;display:grid;place-items:center;pointer-events:none;font-size:20px;text-align:center;border-radius:12px}
+  body.over #drop{border:3px dashed #7de8f0;background:#7de8f022}
+</style>
+</head>
+<body>
+<div id="drop">Glissez-déposez une image ici<br>(panorama, cube en croix ou image plate,<br>y compris GIF, APNG, WebP animé et WebM)</div>
+
+<div id="panel">
+  <div id="info">Aucune image</div>
+  <input type="file" id="file" accept="image/*,.apng,video/webm">
+  <select id="mode" aria-label="Format de l’image">
+    <option value="auto">Format : automatique</option>
+    <option value="1">Cube en croix (4:3)</option>
+    <option value="0">Panorama (2:1)</option>
+    <option value="2">Image plate</option>
+  </select>
+  <label class="check"><input type="checkbox" id="flip" checked> Retourner les faces du cube</label>
+  <h3>Caméra</h3>
+  <label>Yaw <input type="range" id="yaw" min="-180" max="180" value="0"><output></output></label>
+  <label>Pitch <input type="range" id="pitch" min="-90" max="90" value="0"><output></output></label>
+  <label>Roll <input type="range" id="roll" min="-180" max="180" value="0"><output></output></label>
+  <label>FOV <input type="range" id="fov" min="30" max="120" value="90"><output></output></label>
+  <h3>Stéréo / parallaxe</h3>
+  <select id="stereo" aria-label="Disposition stéréo">
+    <option value="auto">Stéréo : automatique</option>
+    <option value="0">Pas de stéréo</option>
+    <option value="1">Côte à côte (gauche | droite)</option>
+    <option value="2">Dessus / dessous</option>
+  </select>
+  <select id="view" aria-label="Rendu stéréo">
+    <option value="5">Parallaxe 3D (carte de profondeur)</option>
+    <option value="1">Wiggle (alterne les yeux)</option>
+    <option value="0">Anaglyphe rouge/cyan</option>
+    <option value="2">Œil gauche</option>
+    <option value="3">Œil droit</option>
+  </select>
+  <label class="check"><input type="checkbox" id="swap"> Inverser gauche / droite</label>
+  <label>Conv. <input type="range" id="conv" min="-10" max="10" value="0" step="0.1"><output></output></label>
+  <label>Relief <input type="range" id="relief" min="0" max="80" value="25"><output></output></label>
+  <input type="file" id="depth" accept="image/*">
+  <label class="check"><input type="checkbox" id="depth-invert"> Profondeur inversée (noir = proche)</label>
+  <label>Mouv. <input type="range" id="move" min="0" max="10" value="3" step="0.1"><output></output></label>
+  <label class="check"><input type="checkbox" id="follow" checked> Le point de vue suit la souris</label>
+  <label>Vitesse <input type="range" id="wspeed" min="1" max="10" value="3" step="0.5"><output></output></label>
+  <h3>Carte</h3>
+  <label class="check"><input type="checkbox" id="grab"> Manipuler la carte (glisser = tourner, Maj+glisser = déplacer, molette = distance)</label>
+  <label class="check"><input type="checkbox" id="sway"> Balancer la carte (voir la parallaxe)</label>
+  <label>Rotation <input type="range" id="sway-amp" min="2" max="45" value="15"><output></output></label>
+  <button id="card-reset">Recentrer la carte</button>
+  <button id="play" hidden>Pause</button>
+  <button id="reset">Réinitialiser la caméra</button>
+</div>
+
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+const $ = id => document.getElementById(id);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(90, 1, 0.1, 100);
+camera.rotation.order = 'YXZ';
+
+const material = new THREE.ShaderMaterial({
+  side: THREE.BackSide,
+  uniforms: {
+    map: { value: null },
+    cube: { value: false },
+    flip: { value: true },
+    texel: { value: new THREE.Vector2() }
+  },
+  vertexShader: `
+    varying vec3 dir;
+    void main() {
+      dir = position;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: `
+    uniform sampler2D map;
+    uniform bool cube, flip;
+    uniform vec2 texel;
+    varying vec3 dir;
+    const float PI = 3.14159265359;
+    void main() {
+      vec3 d = normalize(dir);
+      vec2 uv;
+      if (!cube) {
+        uv = vec2(0.5 + atan(d.x, -d.z) / (2.0 * PI), acos(clamp(d.y, -1.0, 1.0)) / PI);
+      } else {
+        vec3 a = abs(d);
+        vec2 p, cell;
+        if (a.z >= a.x && a.z >= a.y) {          // avant / arrière
+          p = vec2(d.z < 0.0 ? d.x : -d.x, -d.y) / a.z;
+          cell = vec2(d.z < 0.0 ? 1.0 : 3.0, 1.0);
+        } else if (a.x >= a.y) {                 // droite / gauche
+          p = vec2(d.x > 0.0 ? d.z : -d.z, -d.y) / a.x;
+          cell = vec2(d.x > 0.0 ? 2.0 : 0.0, 1.0);
+        } else {                                 // haut / bas
+          p = vec2(d.x, d.y > 0.0 ? -d.z : d.z) / a.y;
+          cell = vec2(1.0, d.y > 0.0 ? 0.0 : 2.0);
+        }
+        vec2 f = p * 0.5 + 0.5;
+        if (flip) f.y = 1.0 - f.y;
+        vec2 size = vec2(4.0, 3.0);
+        // marge d'un demi-pixel pour éviter les coutures entre faces
+        f = clamp(f, texel * size * 0.5, 1.0 - texel * size * 0.5);
+        uv = (cell + f) / size;
+      }
+      vec4 c = texture2D(map, uv);
+      gl_FragColor = vec4(c.rgb * c.a, 1.0);
+    }`
+});
+const sky = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), material);
+sky.visible = false;
+scene.add(sky);
+
+// Écran pour les images plates, fixé devant la position initiale de la caméra
+const screenMaterial = new THREE.ShaderMaterial({
+  uniforms: {
+    map: material.uniforms.map,
+    stereo: { value: 0 }, view: { value: 1 }, swap: { value: 0 },
+    conv: { value: 0 }, time: { value: 0 }
+  },
+  vertexShader: `
+    varying vec2 vUv;
+    void main() {
+      vUv = vec2(uv.x, 1.0 - uv.y);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: `
+    uniform sampler2D map;
+    uniform float stereo, view, swap, conv, time;
+    varying vec2 vUv;
+    // e = 0 : œil gauche, 1 : œil droit
+    vec4 eye(float e) {
+      vec2 uv = vUv;
+      uv.x = clamp(uv.x + (e - 0.5) * conv, 0.0, 1.0);   // convergence
+      float k = abs(e - swap);
+      if (stereo > 1.5) uv.y = uv.y * 0.5 + 0.5 * k;
+      else if (stereo > 0.5) uv.x = uv.x * 0.5 + 0.5 * k;
+      return texture2D(map, uv);
+    }
+    void main() {
+      vec4 c;
+      if (stereo < 0.5) {
+        c = eye(0.0);
+      } else if (view < 0.5) {
+        c = vec4(eye(0.0).r, eye(1.0).g, eye(1.0).b, 1.0);
+        c.a = 1.0;
+      } else if (view < 1.5) {
+        c = eye(step(0.5, fract(time)));
+      } else {
+        c = eye(view - 2.0);
+      }
+      gl_FragColor = vec4(c.rgb * c.a, 1.0);
+    }`
+});
+const screenMesh = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), screenMaterial);
+screenMesh.visible = false;
+const cardGroup = new THREE.Group();   // position / rotation de la carte
+cardGroup.rotation.order = 'YXZ';
+cardGroup.add(screenMesh);
+scene.add(cardGroup);
+
+// --- Profondeur : carte fournie par l'utilisateur (image en niveaux de gris) ---
+let usingParallax = false, depthTex = null, dirty = false;
+const QUAD_VS = `
+    varying vec2 vUv;
+    void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+
+// --- Carte en relief : lancer de rayon sur la carte de profondeur ---
+const parallaxMaterial = new THREE.ShaderMaterial({
+  side: THREE.DoubleSide,
+  uniforms: {
+    map: material.uniforms.map,
+    disp: { value: null },
+    stereo: screenMaterial.uniforms.stereo,
+    swap: screenMaterial.uniforms.swap,
+    relief: { value: 1 },
+    invert: { value: 0 },
+    size: { value: new THREE.Vector2(1, 1) },
+    eye: { value: new THREE.Vector3(0, 0, 5) }
+  },
+  vertexShader: `
+    uniform vec2 size;
+    varying vec3 vLocal;
+    void main() {
+      vLocal = vec3(position.xy * size, 0.0);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }`,
+  fragmentShader: `
+    uniform sampler2D map, disp;
+    uniform float stereo, swap, relief, invert;
+    uniform vec2 size;
+    uniform vec3 eye;
+    varying vec3 vLocal;
+    // 1 : proche, 0 : loin (ou l'inverse quand la carte est inversée)
+    float nearAt(vec2 p) {
+      float d = textureLod(disp, vec2(clamp(p.x, 0.0, 1.0), clamp(1.0 - p.y, 0.0, 1.0)), 0.0).r;
+      return mix(d, 1.0 - d, invert);
+    }
+    void main() {
+      // décalage latéral par unité de profondeur le long du rayon oeil -> pixel
+      vec2 slope = (vLocal.xy - eye.xy) / max(eye.z, 0.1);
+      float h = relief * 0.5;
+      const int N = 48;
+      float dk = relief / float(N);
+      float kPrev = -h, fPrev = 0.0, kHit = h;
+      bool found = false;
+      for (int i = 0; i <= N; i++) {
+        float k = -h + float(i) * dk;                  // k > 0 : derrière le plan
+        vec2 p = clamp((vLocal.xy + slope * k) / size + 0.5, 0.0, 1.0);
+        float f = k - (0.5 - nearAt(p)) * relief;      // >= 0 : sous la surface
+        if (!found && f >= 0.0) {
+          kHit = i == 0 ? -h : kPrev + fPrev / (fPrev - f) * dk;
+          found = true;
+        }
+        if (!found) { fPrev = f; kPrev = k; }
+      }
+      vec2 p = (vLocal.xy + slope * kHit) / size + 0.5;
+      if (p.x < 0.0 || p.x > 1.0 || p.y < 0.0 || p.y > 1.0) discard;
+      vec2 uv = vec2(p.x, 1.0 - p.y);
+      if (stereo > 1.5) uv.y = uv.y * 0.5 + 0.5 * swap; else uv.x = uv.x * 0.5 + 0.5 * swap;
+      vec4 c = textureLod(map, uv, 0.0);
+      gl_FragColor = vec4(c.rgb * c.a, 1.0);
+    }`
+});
+
+function loadDepth(file) {
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    const tex = new THREE.Texture(img);
+    tex.flipY = false;
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    depthTex?.dispose();
+    depthTex = tex;
+    parallaxMaterial.uniforms.disp.value = tex;
+    parallaxMaterial.uniforms.invert.value = $('depth-invert').checked ? 1 : 0;
+    applyMode();
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    $('info').textContent = 'Impossible de lire cette carte de profondeur.';
+  };
+  img.src = url;
+}
+
+
+let ratio = 2;
+let effRatio = 2;   // ratio d'un seul œil pour l'image plate
+let dims = '';
+const card = { x: 0, y: 0, d: 5, yaw: 0, pitch: 0, roll: 0 };
+
+function stereoMode() {
+  const v = $('stereo').value;
+  if (v === 'auto') return ratio > 3.2 ? 1 : 0;
+  return +v;
+}
+
+function applyCard(t = 0) {
+  const sway = $('sway').checked
+    ? Math.sin(t * 1.6) * THREE.MathUtils.degToRad(+$('sway-amp').value) : 0;
+  cardGroup.position.set(card.x, card.y, -card.d);
+  cardGroup.rotation.set(card.pitch, card.yaw + sway, card.roll);
+}
+let media = null;   // { video } ou { timer, decoder }
+let token = 0;      // annule les chargements dépassés
+let playing = true;
+
+function fitScreen() {
+  const h = 9 * Math.min(1, (innerWidth / innerHeight) / effRatio);
+  screenMesh.scale.set(h * effRatio, h, 1);
+  parallaxMaterial.uniforms.size.value.set(h * effRatio, h);
+}
+
+function applyMode() {
+  const st = stereoMode();
+  effRatio = st === 1 ? ratio / 2 : st === 2 ? ratio * 2 : ratio;
+  let m = $('mode').value;
+  if (m === 'auto') {
+    m = st ? '2' : Math.abs(ratio - 2) < 0.02 ? '0' : Math.abs(ratio - 4 / 3) < 0.01 ? '1' : '2';
+  }
+  material.uniforms.cube.value = m === '1';
+  $('flip').disabled = m !== '1';
+  const loaded = !!material.uniforms.map.value;
+  sky.visible = loaded && m !== '2';
+  screenMesh.visible = loaded && m === '2';
+  const u = screenMaterial.uniforms;
+  u.stereo.value = m === '2' ? st : 0;
+  $('stereo').disabled = m !== '2';
+  usingParallax = m === '2' && st > 0 && $('view').value === '5' && !!depthTex;
+  screenMesh.material = usingParallax ? parallaxMaterial : screenMaterial;
+  fitScreen();
+  const name = ['Panorama', 'Cube', 'Image plate'][+m];
+  return m === '2' && st ? `${name} stéréo ${st === 1 ? 'côte à côte' : 'dessus/dessous'}` : name;
+}
+
+function stopMedia() {
+  if (!media) return;
+  clearTimeout(media.timer);
+  media.decoder?.close();
+  if (media.video) {
+    media.video.pause();
+    URL.revokeObjectURL(media.video.src);
+  }
+  media = null;
+}
+
+function show(tex, width, height, note = '') {
+  tex.flipY = false;
+  tex.generateMipmaps = false;
+  tex.minFilter = THREE.LinearFilter;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.needsUpdate = true;
+  material.uniforms.map.value?.dispose();
+  material.uniforms.map.value = tex;
+  dirty = true;
+  const scale = Math.min(1, renderer.capabilities.maxTextureSize / Math.max(width, height));
+  material.uniforms.texel.value.set(1 / (width * scale), 1 / (height * scale));
+  ratio = width / height;
+  $('drop').textContent = '';
+  dims = `${width} × ${height}${note}`;
+  refreshInfo();
+}
+
+function refreshInfo() {
+  if (!material.uniforms.map.value) return;
+  const missing = $('view').value === '5' && !depthTex ? ' — carte de profondeur requise' : '';
+  $('info').textContent = `${applyMode()} ${dims}${missing}`;
+}
+
+async function loadVideo(file, id) {
+  const video = document.createElement('video');
+  Object.assign(video, { src: URL.createObjectURL(file), muted: true, loop: true, playsInline: true });
+  try {
+    await new Promise((ok, ko) => { video.onloadeddata = ok; video.onerror = ko; });
+    if (id !== token) return URL.revokeObjectURL(video.src);
+    stopMedia();
+    media = { video };
+    show(new THREE.VideoTexture(video), video.videoWidth, video.videoHeight);
+    $('play').hidden = false;
+    await video.play();
+  } catch {
+    if (id === token) $('info').textContent = 'Impossible de lire cette vidéo.';
+  }
+}
+
+// GIF, APNG et WebP animés : décodage image par image (WebCodecs)
+async function loadAnimation(file, type, id) {
+  const decoder = new ImageDecoder({ data: await file.arrayBuffer(), type, preferAnimation: true });
+  await decoder.tracks.ready;
+  await decoder.completed;
+  const count = decoder.tracks.selectedTrack.frameCount;
+  if (count < 2 || id !== token) {
+    decoder.close();
+    return false;
+  }
+  const { image: first } = await decoder.decode({ frameIndex: 0 });
+  if (id !== token) {
+    first.close();
+    decoder.close();
+    return false;
+  }
+  stopMedia();
+  const current = media = { decoder, timer: 0 };
+  const canvas = document.createElement('canvas');
+  canvas.width = first.displayWidth;
+  canvas.height = first.displayHeight;
+  const ctx = canvas.getContext('2d');
+  const tex = new THREE.CanvasTexture(canvas);
+  let index = 0;
+
+  function draw(frame) {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(frame, 0, 0);
+    const delay = (frame.duration ?? 100000) / 1000;
+    frame.close();
+    tex.needsUpdate = true;
+    dirty = true;
+    current.timer = setTimeout(next, delay > 10 ? delay : 100);
+  }
+  async function next() {
+    if (media !== current) return;
+    if (!playing) {
+      current.timer = setTimeout(next, 100);
+      return;
+    }
+    index = (index + 1) % count;
+    try {
+      const { image } = await decoder.decode({ frameIndex: index });
+      if (media === current) draw(image); else image.close();
+    } catch {
+      if (media === current) $('info').textContent = 'Animation interrompue : image illisible.';
+    }
+  }
+
+  draw(first);
+  show(tex, canvas.width, canvas.height, `, ${count} images`);
+  $('play').hidden = false;
+  return true;
+}
+
+function loadStill(file, id, note) {
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = () => {
+    URL.revokeObjectURL(url);
+    if (id !== token) return;
+    stopMedia();
+    $('play').hidden = true;
+    show(new THREE.Texture(img), img.width, img.height, note);
+  };
+  img.onerror = () => {
+    URL.revokeObjectURL(url);
+    if (id === token) $('info').textContent = 'Impossible de lire cette image.';
+  };
+  img.src = url;
+}
+
+async function load(file) {
+  if (!file) return;
+  const name = file.name.toLowerCase();
+  const isVideo = file.type === 'video/webm' || name.endsWith('.webm');
+  if (!isVideo && !file.type.startsWith('image/') && !name.endsWith('.apng')) {
+    $('info').textContent = 'Format non pris en charge.';
+    return;
+  }
+  const id = ++token;
+  playing = true;
+  $('play').textContent = 'Pause';
+  if (isVideo) return loadVideo(file, id);
+
+  const type = /\.a?png$/.test(name) ? 'image/png' : file.type;
+  let note = '';
+  if (['image/gif', 'image/png', 'image/apng', 'image/webp'].includes(type)) {
+    if ('ImageDecoder' in window) {
+      try {
+        if (await loadAnimation(file, type === 'image/apng' ? 'image/png' : type, id)) return;
+      } catch {
+        note = ' (affichée fixe : décodage animé impossible)';
+      }
+    } else if (type !== 'image/png') {
+      note = ' (fixe : ce navigateur n’anime pas les images)';
+    } else {
+      note = ' (APNG non animé dans ce navigateur)';
+    }
+  }
+  if (id === token) loadStill(file, id, note);
+}
+
+$('play').onclick = () => {
+  playing = !playing;
+  $('play').textContent = playing ? 'Pause' : 'Lecture';
+  if (media?.video) playing ? media.video.play() : media.video.pause();
+};
+
+addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('over'); });
+addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('over'); });
+addEventListener('drop', e => {
+  e.preventDefault();
+  document.body.classList.remove('over');
+  load(e.dataTransfer.files[0]);
+});
+$('file').onchange = e => load(e.target.files[0]);
+$('mode').onchange = refreshInfo;
+$('stereo').onchange = refreshInfo;
+$('flip').onchange = e => material.uniforms.flip.value = e.target.checked;
+
+// Stéréo et carte
+const su = screenMaterial.uniforms;
+$('view').onchange = e => { su.view.value = +e.target.value; refreshInfo(); };
+$('swap').onchange = e => { su.swap.value = e.target.checked ? 1 : 0; dirty = true; };
+$('depth').onchange = e => loadDepth(e.target.files[0]);
+$('depth-invert').onchange = e => { parallaxMaterial.uniforms.invert.value = e.target.checked ? 1 : 0; };
+function updateStereo() {
+  su.conv.value = +$('conv').value / 100;
+  $('conv').nextElementSibling.value = (+$('conv').value).toFixed(1) + '%';
+  $('wspeed').nextElementSibling.value = $('wspeed').value + ' Hz';
+  $('sway-amp').nextElementSibling.value = $('sway-amp').value + '°';
+  $('relief').nextElementSibling.value = $('relief').value + '%';
+  $('move').nextElementSibling.value = (+$('move').value).toFixed(1);
+  dirty = true;
+}
+['conv', 'wspeed', 'sway-amp', 'relief', 'move'].forEach(id => $(id).oninput = updateStereo);
+updateStereo();
+$('card-reset').onclick = () => { Object.assign(card, { x: 0, y: 0, d: 5, yaw: 0, pitch: 0, roll: 0 }); };
+
+// Caméra : les curseurs sont la source de vérité
+const ids = ['yaw', 'pitch', 'roll', 'fov'];
+function updateCamera() {
+  const [y, p, r, f] = ids.map(id => {
+    const input = $(id);
+    input.nextElementSibling.value = Math.round(input.value) + '°';
+    return +input.value;
+  });
+  const rad = THREE.MathUtils.degToRad;
+  camera.rotation.set(rad(p), rad(y), rad(r));
+  camera.fov = f;
+  camera.updateProjectionMatrix();
+}
+ids.forEach(id => { $(id).step = 'any'; $(id).oninput = updateCamera; });
+$('reset').onclick = () => {
+  ids.forEach(id => $(id).value = $(id).defaultValue);
+  updateCamera();
+};
+
+const canvas = renderer.domElement;
+let last = null;
+canvas.onpointerdown = e => { last = e; canvas.setPointerCapture(e.pointerId); };
+canvas.onpointerup = canvas.onpointercancel = () => last = null;
+// Position du point de vue (lissée) pour la parallaxe
+const mouse = { x: 0, y: 0 }, eyeOff = { x: 0, y: 0 };
+addEventListener('pointermove', e => {
+  if (last) return;
+  mouse.x = e.clientX / innerWidth * 2 - 1;
+  mouse.y = e.clientY / innerHeight * 2 - 1;
+});
+canvas.onpointermove = e => {
+  if (!last) return;
+  if ($('grab').checked && screenMesh.visible) {
+    const dx = e.clientX - last.clientX, dy = e.clientY - last.clientY;
+    last = e;
+    if (e.shiftKey || e.buttons & 2) {
+      const k = card.d * 2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) / innerHeight;
+      card.x += dx * k;
+      card.y -= dy * k;
+    } else {
+      card.yaw += dx * 0.01;
+      card.pitch += dy * 0.01;
+    }
+    return;
+  }
+  const k = camera.fov / innerHeight;
+  const yaw = +$('yaw').value + (e.clientX - last.clientX) * k;
+  $('yaw').value = THREE.MathUtils.euclideanModulo(yaw + 180, 360) - 180;
+  $('pitch').value = +$('pitch').value + (e.clientY - last.clientY) * k;
+  last = e;
+  updateCamera();
+};
+canvas.addEventListener('wheel', e => {
+  e.preventDefault();
+  if ($('grab').checked && screenMesh.visible) {
+    card.d = THREE.MathUtils.clamp(card.d * Math.exp(e.deltaY * 0.001), 1.5, 9);
+    return;
+  }
+  $('fov').value = +$('fov').value + e.deltaY * 0.05;
+  updateCamera();
+}, { passive: false });
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  fitScreen();
+  updateCamera();
+}
+addEventListener('resize', resize);
+resize();
+renderer.setAnimationLoop(t => {
+  const s = t / 1000;
+  su.time.value = s * +$('wspeed').value / 2;   // 1 cycle = 2 images (G puis D)
+  applyCard(s);
+  if (usingParallax && depthTex) {
+    cardGroup.updateMatrixWorld(true);
+    camera.updateMatrixWorld(true);
+    const follow = $('follow').checked, mv = +$('move').value;
+    eyeOff.x += ((follow ? mouse.x : 0) - eyeOff.x) * 0.15;
+    eyeOff.y += ((follow ? mouse.y : 0) - eyeOff.y) * 0.15;
+    const eyeWorld = camera.localToWorld(new THREE.Vector3(eyeOff.x * mv, -eyeOff.y * mv, 0));
+    const pu = parallaxMaterial.uniforms;
+    pu.eye.value.copy(cardGroup.worldToLocal(eyeWorld));
+    pu.relief.value = +$('relief').value / 100 * screenMesh.scale.y;
+  }
+  renderer.render(scene, camera);
+});
+</script>
+</body>
+</html>
