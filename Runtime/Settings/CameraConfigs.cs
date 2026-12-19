@@ -17,11 +17,17 @@ namespace Nox.Camera.Runtime {
 
 		[JsonProperty("pattern")]
 		public string Pattern = CameraOutputSettings.DEFAULT_PATTERN;
+
+		[JsonProperty("photo")]
+		public string Photo = CameraOutputSettings.DEFAULT_PHOTO;
+
+		[JsonProperty("video")]
+		public string Video = CameraOutputSettings.DEFAULT_VIDEO;
 	}
 
 	internal sealed class CameraConfigs {
 		[JsonProperty("version")]
-		public int Version = 4;
+		public int Version = 5;
 
 		[JsonProperty("output")]
 		public CameraOutputConfig Output = new();

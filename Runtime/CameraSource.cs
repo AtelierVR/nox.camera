@@ -51,14 +51,9 @@ namespace Nox.Camera.Runtime {
 			var previousEnabled = view.enabled;
 
 			try {
-				view.enabled = true;
-
-				if (CameraViewSettings.Mode == CameraCaptureMode.Photo || !CameraPhoto.Render(camera, _texture)) {
-					view.targetTexture = _texture;
-					view.Render();
-
-					CameraEffects.Apply(camera, _texture);
-				}
+				view.enabled       = true;
+				view.targetTexture = _texture;
+				view.Render();
 			} finally {
 				view.targetTexture = previousTarget;
 				view.enabled       = previousEnabled;

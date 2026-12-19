@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using Cysharp.Threading.Tasks;
 using Nox.CCK.Camera;
 using Nox.CCK.Utils;
 using Nox.Flux;
@@ -12,7 +13,7 @@ namespace Nox.Camera.Runtime {
 	/// <summary>
 	/// Records or streams any <see cref="ICamera"/> through nox.flux: the camera pushes the texture it renders
 	/// (<see cref="ICamera.TextureRendered"/>), so a portable camera, the menu camera or a mod camera all
-	/// record the same way, and a panorama or a cube records as it is displayed.
+	/// record the same way, and a panorama or a parallax records as it is displayed.
 	/// </summary>
 	internal static class CameraRecord {
 		/// <summary>Time the recorder spends counting the frames the camera really delivers.</summary>
@@ -26,6 +27,7 @@ namespace Nox.Camera.Runtime {
 			public string Target;
 			public UnityAction<RenderTexture> Rendered;
 			public IFluxOutput Sink;
+			public RenderTexture Shaped;
 
 			public long ProbeStarted;
 			public int Frames;
@@ -55,6 +57,11 @@ namespace Nox.Camera.Runtime {
 
 		public static bool IsRecording(string id)
 			=> !string.IsNullOrEmpty(id) && _takes.ContainsKey(id);
+
+		internal static FluxFormat[] Formats
+			=> Client.API == null
+				? Array.Empty<FluxFormat>()
+				: Flux()?.Formats ?? Array.Empty<FluxFormat>();
 
 		/// <summary>
 		/// Whether the backend can open that destination: the native binary reads the URL itself (protocol, and for
@@ -126,10 +133,18 @@ namespace Nox.Camera.Runtime {
 			_takes.Remove(id);
 			take.Camera.TextureRendered.RemoveListener(take.Rendered);
 			CameraRecording.Set(id, false);
-			take.Sink?.Close();
-			take.Sink?.Dispose();
+			CloseAsync(take).Forget();
 
 			return true;
+		}
+
+		private static async UniTaskVoid CloseAsync(Take take) {
+			await UniTask.RunOnThreadPool(() => {
+				take.Sink?.Close();
+				take.Sink?.Dispose();
+			});
+
+			ReleaseShaped(take);
 		}
 
 		public static void Release() {
@@ -137,6 +152,7 @@ namespace Nox.Camera.Runtime {
 				take.Camera.TextureRendered.RemoveListener(take.Rendered);
 				take.Sink?.Close();
 				take.Sink?.Dispose();
+				ReleaseShaped(take);
 			}
 
 			_takes.Clear();
@@ -156,10 +172,51 @@ namespace Nox.Camera.Runtime {
 			if (texture == null || !_takes.TryGetValue(id, out var take))
 				return;
 
-			if (take.Sink == null && !Measure(id, take, texture))
+			var frame = Frame(take, texture);
+
+			if (take.Sink == null && !Measure(id, take, frame))
 				return;
 
-			take.Sink.Push(texture);
+			take.Sink.Push(frame);
+		}
+
+		/// <summary>
+		/// Frame to push: the camera texture itself when the shape is flat, otherwise the shape drawn for this take
+		/// from the camera.
+		/// </summary>
+		private static RenderTexture Frame(Take take, RenderTexture texture) {
+			if (CameraViewSettings.Shape == CameraPhotoShape.Flat)
+				return texture;
+
+			var size = CameraPhoto.OutputSize(new Vector2Int(texture.width, texture.height));
+
+			if (take.Shaped == null || take.Shaped.width != size.x || take.Shaped.height != size.y) {
+				ReleaseShaped(take);
+
+				take.Shaped = new RenderTexture(
+					size.x,
+					size.y,
+					24,
+					RenderTextureFormat.ARGB32,
+					RenderTextureReadWrite.sRGB
+				) {
+					name = "NoxCameraTake"
+				};
+				take.Shaped.Create();
+			}
+
+			return CameraPhoto.Render(take.Camera, take.Shaped)
+				? take.Shaped
+				: texture;
+		}
+
+		private static void ReleaseShaped(Take take) {
+			if (take.Shaped == null)
+				return;
+
+			take.Shaped.Release();
+			take.Shaped.Destroy();
+			take.Shaped = null;
 		}
 
 		/// <summary>Counts frames until the probe window closes, then opens the sink at the measured rate.</summary>
@@ -189,17 +246,34 @@ namespace Nox.Camera.Runtime {
 				Mathf.Max(1, texture.width),
 				Mathf.Max(1, texture.height)
 			);
-			var size   = OutputSize(source);
-			var settings = new FluxSettings(size.x, size.y, fps, Bitrate(size, fps), output: take.Output);
+			var size     = OutputSize(source);
+			var bitrate  = Bitrate(size, fps);
+			var settings = new FluxSettings(
+				size.x,
+				size.y,
+				fps,
+				bitrate,
+				video: CameraOutputSettings.VideoCodec,
+				output: take.Output,
+				tags: CameraCaptureMetadata.Tags(
+					take.Camera,
+					size.x,
+					size.y,
+					CameraOutputSettings.Video,
+					"record",
+					new Dictionary<string, object> {
+						["fps"]         = fps,
+						["bitrate"]     = bitrate,
+						["output"]      = take.Output.ToString().ToLowerInvariant(),
+						["video_codec"] = CameraOutputSettings.VideoCodec.ToString().ToLowerInvariant(),
+						["target"]      = take.Target
+					}
+				)
+			);
 
 			settings = settings.To(take.Output, take.Target);
 
-			var sink = FluxOutputFactory.Open(
-				_flux,
-				settings,
-				source.x,
-				source.y
-			);
+			var sink = FluxOutputFactory.Open(_flux, settings, source.x, source.y);
 
 			if (sink == null || !sink.IsOpen) {
 				sink?.Dispose();
@@ -222,8 +296,8 @@ namespace Nox.Camera.Runtime {
 
 		/// <summary>
 		/// Size of the take: the resolution the page asks for, fitted to the aspect of the frames the camera
-		/// really renders (a 16:9 camera gives 1920x1080 at the 1080p setting, a cube or panorama keeps its
-		/// own aspect), rounded to even numbers because H.264 works in 4:2:0.
+		/// really renders (a 16:9 camera gives 1920x1080 at the 1080p setting, a panorama or a parallax keeps
+		/// its own aspect), rounded to even numbers because H.264 works in 4:2:0.
 		/// </summary>
 		private static Vector2Int OutputSize(Vector2Int source) {
 			var size = CameraViewSettings.Size;

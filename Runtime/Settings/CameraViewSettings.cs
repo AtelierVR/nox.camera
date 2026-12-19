@@ -13,7 +13,6 @@ namespace Nox.Camera.Runtime {
 	public enum CameraPhotoShape {
 		Flat,
 		Panorama,
-		Cube,
 		Parallax
 	}
 

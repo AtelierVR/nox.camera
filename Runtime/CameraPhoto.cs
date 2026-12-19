@@ -5,7 +5,7 @@ using Logger = Nox.CCK.Utils.Logger;
 namespace Nox.Camera.Runtime {
 	/// <summary>
 	/// Photos that are not a plain view of the camera: a 360 panorama resampled into an equirectangular image,
-	/// and the six faces of a cubemap laid out as a cross. Both keep the height of the resolution.
+	/// and the two eyes of a parallax pair. Both keep the height of the resolution.
 	/// </summary>
 	internal static class CameraPhoto {
 		private const string SHADER = "shaders/equirect.shader";
@@ -14,9 +14,8 @@ namespace Nox.Camera.Runtime {
 		private const int DEPTH = 24;
 
 		/// <summary>
-		/// Size a frame of that height takes once the shape is applied: two heights wide for a panorama, four
-		/// faces wide by three high for the cross of a cube, twice as wide for a parallax pair. Any other shape keeps
-		/// the size it is given.
+		/// Size a frame of that height takes once the shape is applied: two heights wide for a panorama,
+		/// twice as wide for a parallax pair. Any other shape keeps the size it is given.
 		/// </summary>
 		public static Vector2Int OutputSize(Vector2Int size) {
 			var height = Mathf.Max(1, size.y);
@@ -24,11 +23,6 @@ namespace Nox.Camera.Runtime {
 			switch (CameraViewSettings.Shape) {
 				case CameraPhotoShape.Panorama:
 					return new Vector2Int(height * 2, height);
-
-				case CameraPhotoShape.Cube:
-					var face = Face(height / 3);
-
-					return new Vector2Int(face * 4, face * 3);
 
 				case CameraPhotoShape.Parallax:
 					return new Vector2Int(Mathf.Max(1, size.x) * 2, height);
@@ -57,9 +51,8 @@ namespace Nox.Camera.Runtime {
 
 		/// <summary>
 		/// Draws the shape of the camera into <paramref name="target"/>: a panorama and the two eyes of a parallax pair
-		/// with the effects applied, a cube without them, since the cross layout filters would see is not the image.
-		/// Returns false when the shape is flat or the panorama shader is missing, so the caller can fall back to a
-		/// plain render.
+		/// with the effects applied. Returns false when the shape is flat or the panorama shader is missing, so the
+		/// caller can fall back to a plain render.
 		/// </summary>
 		public static bool Render(ICamera camera, RenderTexture target) {
 			var view  = camera?.Camera;
@@ -91,27 +84,11 @@ namespace Nox.Camera.Runtime {
 					}
 
 					CameraEffects.Apply(camera, target);
-				} else if (shape == CameraPhotoShape.Parallax) {
+				} else {
 					var eyeWidth = Mathf.Max(1, target.width / 2);
 
 					RenderEye(camera, target, eyeWidth, target.height, -0.5f, 0);
 					RenderEye(camera, target, eyeWidth, target.height, 0.5f, eyeWidth);
-				} else {
-					var face = Face(target.height / 3);
-					var cube = CreateCube(face);
-
-					try {
-						view.RenderToCubemap(cube);
-
-						Copy(cube, 0, target, 2, 1, face);
-						Copy(cube, 1, target, 0, 1, face);
-						Copy(cube, 2, target, 1, 2, face);
-						Copy(cube, 3, target, 1, 0, face);
-						Copy(cube, 4, target, 1, 1, face);
-						Copy(cube, 5, target, 3, 1, face);
-					} finally {
-						Release(cube);
-					}
 				}
 
 				return true;
@@ -152,28 +129,6 @@ namespace Nox.Camera.Runtime {
 				RenderTexture.ReleaseTemporary(eye);
 			}
 		}
-
-		private static void Copy(
-			RenderTexture cube,
-			int element,
-			RenderTexture atlas,
-			int column,
-			int row,
-			int size
-		) => Graphics.CopyTexture(
-				cube,
-				element,
-				0,
-				0,
-				0,
-				size,
-				size,
-				atlas,
-				0,
-				0,
-				column * size,
-				row * size
-			);
 
 		private static int Face(int size)
 			=> Mathf.Clamp(size, FACE_MIN, FACE_MAX);
